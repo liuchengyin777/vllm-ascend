@@ -45,6 +45,13 @@ class AscendHiSparseConnectorWorker(_core.HiSparseConnectorWorker):
             torch.zeros(1, dtype=torch.int32, device=device) if self.shared_host_region is not None else None
         )
 
+    def start_step(self, metadata, request_state_indices, request_ids=None, num_tokens=0):
+        super().start_step(metadata, request_state_indices, request_ids, num_tokens)
+        if any(hasattr(rt.index_group, "echo") for rt in self.leader_runtimes):
+            from integration.ascend034 import update_request_ids
+
+            update_request_ids(self, request_ids, metadata.admitted_request_ids)
+
     def _init_dma(self):
         super()._init_dma()
         initialize_worker_dma(self)
