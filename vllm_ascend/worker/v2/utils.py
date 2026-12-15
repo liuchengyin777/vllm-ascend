@@ -56,7 +56,13 @@ class AscendV2KVBlockZeroer(KVBlockZeroer):
             for layer_name in group.layer_names:
                 if layer_name in runner_only_attn_layers:
                     continue
-                kv_cache = static_forward_context[layer_name].kv_cache
+                layer = static_forward_context[layer_name]
+                kv_cache = layer.kv_cache
+                if getattr(layer, "hisparse_block_stride", 1) > 1:
+                    # Zero the layer's own BF16 pages in the HMA slab.
+                    from vllm_ascend.hisparse.binding import hisparse_indexer_transfer_views
+
+                    kv_cache = hisparse_indexer_transfer_views(kv_cache, layer)
                 if cache_dtype == "mxfp8" and isinstance(kv_cache, tuple) and len(kv_cache) == 4:
                     kv_cache = kv_cache[:3]
                 layer_caches[layer_name] = kv_cache
